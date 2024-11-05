@@ -309,33 +309,28 @@ function plot_results(position_history, velocity_history, acceleration_history, 
     output_data2 = [time', quaternion_history'];
     csvwrite('quaternion_data.csv',output_data2);
     eulers = zeros(3, size(quaternion_history,2));
+    eulers_calc = zeros(3, size(quaternion_history,2));
     for i = 1:size(quaternion_history,2)
         
-        w = quaternion_history(1,i);
-        x = quaternion_history(2,i);
-        y = quaternion_history(3,i);
-        z = quaternion_history(4,i);
-        %{
-        roll = atan2(2*(y*z + w*x), w^2 + x^2 - y^2 - z^2);
-        pitch = asin(2*(w*y - z*x));
-        yaw = atan2(2*(x*y + w*z), w^2 - x^2 - y^2 + z^2);
-        eulers(:,i) = [roll; pitch; yaw];
-        %}
-        %euler = quat2eul([w,x,y,z],"ZYX")
+        w = quaternion_history(1,i)/norm(quaternion_history(:,i));
+        x = quaternion_history(2,i)/norm(quaternion_history(:,i));
+        y = quaternion_history(3,i)/norm(quaternion_history(:,i));
+        z = quaternion_history(4,i)/norm(quaternion_history(:,i));
+        
+        roll = atan2(2*(w*x + y*z),1-2*(x^2+y^2));
+        pitch = -pi/2 + 2*atan2(sqrt(1+2*(w*y - x*z)),sqrt(1-2*(w*y - x*z)));
+        yaw = atan2(2*(w*z + x*y), 1-2*(y^2+z^2));
+        [roll; pitch; yaw]
+        eulers_calc(:,i) = [roll; pitch; yaw];
+        
+        euler = quat2eul([w,x,y,z],"XYZ")
+        eulers(:,i) = euler;
         
     end
     output_data3 = [time', eulers'];
     csvwrite('eulers_data.csv',output_data3);
+    output_data4 = [time' eulers_calc'];
+    csvwrite('eulers_hardcoded_data.csv',output_data4);
 
-    m = 378;
-    w = quaternion_history(1,m);
-    x = quaternion_history(2,m);
-    y = quaternion_history(3,m);
-    z = quaternion_history(4,m);
-    disp([w,x,y,z])
-    roll = eulers(1,m);
-    pitch = eulers(2,m);
-    yaw = eulers(3,m);
-    quat2eul([w,x,y,z])
 
 end  % End of plot_results function
