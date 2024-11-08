@@ -306,5 +306,31 @@ function plot_results(position_history, velocity_history, acceleration_history, 
     % Saving to file
     output_data = [time', position_history', velocity_history', acceleration_history', angular_velocity_history'];
     csvwrite('monocopter_data.csv', output_data);
-    
+    output_data2 = [time', quaternion_history'];
+    csvwrite('quaternion_data.csv',output_data2);
+    eulers = zeros(3, size(quaternion_history,2));
+    eulers_calc = zeros(3, size(quaternion_history,2));
+    for i = 1:size(quaternion_history,2)
+        
+        w = quaternion_history(1,i)/norm(quaternion_history(:,i));
+        x = quaternion_history(2,i)/norm(quaternion_history(:,i));
+        y = quaternion_history(3,i)/norm(quaternion_history(:,i));
+        z = quaternion_history(4,i)/norm(quaternion_history(:,i));
+        
+        roll = atan2(2*(w*x + y*z),1-2*(x^2+y^2));
+        pitch = -pi/2 + 2*atan2(sqrt(1+2*(w*y - x*z)),sqrt(1-2*(w*y - x*z)));
+        yaw = atan2(2*(w*z + x*y), 1-2*(y^2+z^2));
+        [roll; pitch; yaw]
+        eulers_calc(:,i) = [roll; pitch; yaw];
+        
+        euler = quat2eul([w,x,y,z],"XYZ")
+        eulers(:,i) = euler;
+        
+    end
+    output_data3 = [time', eulers'];
+    csvwrite('eulers_data.csv',output_data3);
+    output_data4 = [time' eulers_calc'];
+    csvwrite('eulers_hardcoded_data.csv',output_data4);
+
+
 end  % End of plot_results function
