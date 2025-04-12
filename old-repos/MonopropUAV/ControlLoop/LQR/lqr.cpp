@@ -1,6 +1,6 @@
 #include "lqr.h"
-#include "Vector.h"
-#include "Matrix.h"
+#include "../CustomLinear/Vector.h"
+#include "../CustomLinear/Matrix.h"
 #include <cmath>
 #include <iostream>
 #include <iomanip>
@@ -98,8 +98,9 @@ void LQR::setState(Vector&& state) {
     this->state = std::move(state);
 }
 
-// Solve Riccati Equation
+
 void LQR::calculateK(double dt) {
+    // Solve Continuous Algebraic Riccati Equation
     unsigned int n_u = B.getCols();
     double rankEps = 1e-6;
     int maxIter = 100;
@@ -167,7 +168,6 @@ void LQR::calculateK(double dt) {
     Matrix P = Q_r;
     try {
         P = solveCARE(A_r, B_r, Q_r, R);
-        // std::cout << "[CARE] Solution matrix P:\n"; P.print();
     } catch (const std::exception& e) {
         std::cerr << "Error solving CARE: " << e.what() << "\n";
     }
@@ -176,7 +176,7 @@ void LQR::calculateK(double dt) {
     Matrix Ad_r = Matrix(A_r.getRows()).add(A_r.multiply(dt));
     Matrix Bd_r = B_r.multiply(dt);
     Matrix BtPB = (Bd_r.transpose()).multiply(P.multiply(Bd_r));
-    Matrix term1 = ((R.add(BtPB)).pseudoInverse());
+    Matrix term1 = ((R.add(BtPB)).pseudoInverseJacobi(1e-12, 100));
     Matrix Kd_eff = term1.multiply(Bd_r.transpose()).multiply(P).multiply(Ad_r);
 
     // Project back into original space
@@ -193,6 +193,7 @@ void LQR::calculateK(double dt) {
     // std::cout << "[LQR] Kd (" << Kd.getRows() << "x" << Kd.getCols() << "):" << std::endl;
     // Kd.print();
 
+    // Return Kd
     K = Kd;
 
 }

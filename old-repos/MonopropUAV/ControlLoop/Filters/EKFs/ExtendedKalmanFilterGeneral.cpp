@@ -1,5 +1,4 @@
 #include "ExtendedKalmanFilterGeneral.h"
-#include <iostream>
 
 ExtendedKalmanFilterGeneral::ExtendedKalmanFilterGeneral(
     const Vector& initial_state,
@@ -36,9 +35,7 @@ void ExtendedKalmanFilterGeneral::update(const Vector& measurement) {
 
     Matrix S = H.multiply(error_covariance).multiply(Ht).add(measurement_noise_covariance);
 
-    
-
-    Matrix S_inv = S.pseudoInverse();  // ✅ Use your fast LU-based inverse
+    Matrix S_inv = S.pseudoInverseJacobi(1e-12, 100); 
     Matrix K = error_covariance.multiply(Ht).multiply(S_inv);  // Kalman gain
 
     // Update state

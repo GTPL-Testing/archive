@@ -1,16 +1,8 @@
-#include "Matrix.h"
+#include "../CustomLinear/Matrix.h"
 #include <iostream>
 
 #ifndef SOLVE_CARE_H
 #define SOLVE_CARE_H
-
-#include "Matrix.h"
-
-
-// Solves the Continuous-time Algebraic Riccati Equation (CARE):
-// AᵗX + XA - XBR⁻¹BᵗX + Q = 0
-//
-// Returns the symmetric positive semi-definite solution X
 
 Matrix solveCARE(const Matrix& A, const Matrix& B, const Matrix& Q, const Matrix& R);
 

@@ -1,8 +1,8 @@
 #ifndef LQR_H
 #define LQR_H
 
-#include "Vector.h"
-#include "Matrix.h"
+#include "../CustomLinear/Vector.h"
+#include "../CustomLinear/Matrix.h"
 
 class LQR {
 public:

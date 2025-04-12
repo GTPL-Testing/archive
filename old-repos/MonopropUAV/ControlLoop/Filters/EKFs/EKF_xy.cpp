@@ -3,8 +3,7 @@
 /*
 
     This is the EKF for the x,y position. It takes data from the GPS
-    and the UWB and returns a best estimated state. GNC people, feel free
-    to edit/tune this. 
+    and the UWB and returns a best estimated state.
 
 */
 

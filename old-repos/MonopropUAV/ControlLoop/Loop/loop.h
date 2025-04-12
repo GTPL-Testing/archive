@@ -1,11 +1,9 @@
 #ifndef LOOP_H
 #define LOOP_H
 
-#include <vector>
-#include <string>
 #include "init.h"
-#include "Madgwick.h"
-#include "lqr.h"
+#include "../Filters/Madgwick/Madgwick.h"
+#include "../LQR/lqr.h"
 
 /*
 
@@ -22,14 +20,26 @@ struct LoopOutput {
     std::vector<double> filteredCommand;
 };
 
-extern LQR lqrController;
+struct LoopInput {
+    std::vector<std::vector<double>>& values;
+    std::vector<std::vector<double>>& state;
+    std::vector<std::vector<double>>& prevState;
+    SystemComponents& system;
+    std::vector<bool>& status;
+    double dt;
+    std::vector<double>& desired_state;
+    std::vector<double>& delta_desired_state; 
+    const std::vector<double>& command;
+    const std::vector<double>& prevCommand; 
+    const std::vector<double>& prevPrevCommand; 
+    unsigned int& iter;
+};
 
-void print(double value);
 void preciseLatLonToMeters(double lat, double deltaLat, double deltaLon, double &dY, double &dX);
 std::vector<double> weightedAverage(const std::vector<double>& v1, const std::vector<double>& v2, double weight1, double weight2);
 
 //set point will vary and is subject to change during flight. It will be passed as a 1x12 vector
-LoopOutput loop(const std::vector<std::vector<double>>& values, const std::vector<std::vector<double>>& state, const std::vector<std::vector<double>>& prevState, SystemComponents& system, const std::vector<bool>& status, double dt, const std::vector<double>& desired_state, const std::vector<double>& delta_desired_state, const std::vector<double>& command, const std::vector<double>& prevCommand, const std::vector<double>& prevPrevCommand, unsigned int& iter);
+LoopOutput loop(LoopInput stuff);
 
 
 #endif // LOOP_H

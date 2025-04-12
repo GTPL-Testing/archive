@@ -1,10 +1,10 @@
 #ifndef INIT_H
 #define INIT_H
 
-#include "Madgwick.h"
-#include "EKF_xy.h"
-#include "EKF_z.h"
-#include "lqr.h"
+#include "../Filters/Madgwick/Madgwick.h"
+#include "../Filters/EKFs/EKF_xy.h"
+#include "../Filters/EKFs/EKF_z.h"
+#include "../LQR/lqr.h"
 
 /*
 
