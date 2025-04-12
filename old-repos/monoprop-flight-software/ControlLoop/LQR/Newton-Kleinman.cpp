@@ -1,7 +1,7 @@
 #include <iostream>
 #include <cmath>
-#include "Matrix.h"
-#include "Vector.h"
+#include "../CustomLinear/Matrix.h"
+#include "../CustomLinear/Vector.h"
 #include "lqr.h"
 
 LQR lqrcontroller;
@@ -59,7 +59,7 @@ Matrix newtonKleinmanDARE(const Matrix &A, const Matrix &B, const Matrix &Q, con
         Matrix BtP = Bt.multiply(P);
         Matrix BtPB = BtP.multiply(B);
         Matrix denom = BtPB.add(R);
-        Matrix denomInv = denom.luInverse();  // Inverse via LU decomposition as provided
+        Matrix denomInv = denom.pseudoInverseJacobi(1e-10, 100);  // Inverse via LU decomposition as provided
         Matrix BtPA = BtP.multiply(A);
         Matrix K = denomInv.multiply(BtPA);
 

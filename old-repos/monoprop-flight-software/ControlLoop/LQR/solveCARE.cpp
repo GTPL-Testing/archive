@@ -1,13 +1,10 @@
-#include "Matrix.h"
+#include "../CustomLinear/Matrix.h"
 #include <iostream>
 
 extern "C" {
-    // SELECT function: tells LAPACK which eigenvalues to sort to the top-left
     int select_neg_real(double* wr, double* wi) {
         return (*wr < 0.0); // Select eigenvalues with negative real part
     }
-
-    // LAPACK prototype
     void dgees_(
         char* jobvs, char* sort, int (*select)(double*, double*),
         int* n, double* a, int* lda, int* sdim,
@@ -18,59 +15,17 @@ extern "C" {
     void dgetri_(int* n, double* a, int* lda, int* ipiv, double* work, int* lwork, int* info);
 }
 
-
-bool lapackInverse(Matrix& A) {
-    int n = A.getRows();
-    int lda = n;
-    int info;
-
-    double* data = new double[n * n];
-    A.toArray(data, true);  // column-major layout
-
-    int* ipiv = new int[n];
-    dgetrf_(&n, &n, data, &lda, ipiv, &info);
-    if (info != 0) {
-        std::cerr << "[lapackInverse] LU factorization failed. INFO = " << info << "\n";
-        return false;
-    }
-
-    // Query optimal workspace size
-    int lwork = -1;
-    double work_size;
-    dgetri_(&n, data, &lda, ipiv, &work_size, &lwork, &info);
-    lwork = static_cast<int>(work_size);
-    double* work = new double[lwork];
-
-    dgetri_(&n, data, &lda, ipiv, work, &lwork, &info);
-    if (info != 0) {
-        std::cerr << "[lapackInverse] Matrix inversion failed. INFO = " << info << "\n";
-        return false;
-    }
-
-    // Load result back into A
-    A = Matrix::fromArray(n, n, data, true);
-
-    delete[] data;
-    delete[] ipiv;
-    delete[] work;
-
-    return true;
-}
-
 Matrix solveCARE(const Matrix& A, const Matrix& B, const Matrix& Q, const Matrix& R) {
     const int n = A.getRows();
     const int m = B.getCols();
     int dim = 2 * n;
-
-    // std::cout << "\n[solveCARE] === Begin CARE solver ===\n";
-    // std::cout << "[solveCARE] Matrix sizes: n = " << n << ", m = " << m << "\n";
 
     if (A.getRows() != A.getCols()) throw std::runtime_error("[solveCARE] Matrix A must be square.");
     if (Q.getRows() != n || Q.getCols() != n) throw std::runtime_error("[solveCARE] Q must be " + std::to_string(n) + "x" + std::to_string(n));
     if (B.getRows() != n) throw std::runtime_error("[solveCARE] B must have " + std::to_string(n) + " rows.");
     if (R.getRows() != m || R.getCols() != m) throw std::runtime_error("[solveCARE] R must be " + std::to_string(m) + "x" + std::to_string(m));
 
-    Matrix Rinv = R.pseudoInverse();
+    Matrix Rinv = R.pseudoInverseJacobi(10e-12, 100);
     Matrix BRBt = B.multiply(Rinv).multiply(B.transpose());
 
     Matrix H(dim, dim, 0.0);
@@ -82,8 +37,6 @@ Matrix solveCARE(const Matrix& A, const Matrix& B, const Matrix& Q, const Matrix
             H(i + n, j + n) = -A(j, i);
         }
 
-    // std::cout << "[solveCARE] Allocating Schur workspace...\n";
-
     double* H_data = new double[dim * dim];
     H.toArray(H_data, true);  // Fill in column-major
 
@@ -94,24 +47,11 @@ Matrix solveCARE(const Matrix& A, const Matrix& B, const Matrix& Q, const Matrix
     int sdim = 0, info = 0;
     double work_query = 0.0;
     int lwork = -1;
-
     char jobvs = 'V';
     char sort = 'S';
 
     dgees_(&jobvs, &sort, select_neg_real, &dim, H_data, &dim, &sdim,
            wr, wi, vs, &dim, &work_query, &lwork, bwork, &info);
-
-    if (info != 0) {
-        std::cerr << "[solveCARE] LAPACK dgees_ query failed. INFO = " << info << "\n";
-        if (info != 0 || sdim != n) {
-            delete[] H_data;
-            delete[] vs;
-            delete[] wr;
-            delete[] wi;
-            delete[] bwork;
-            throw std::runtime_error("CARE failed...");
-        }
-    }
 
     lwork = static_cast<int>(work_query);
     double* work = new double[lwork]();
@@ -119,19 +59,6 @@ Matrix solveCARE(const Matrix& A, const Matrix& B, const Matrix& Q, const Matrix
     dgees_(&jobvs, &sort, select_fn, &dim, H_data, &dim, &sdim,
            wr, wi, vs, &dim, work, &lwork, bwork, &info);
 
-    if (info != 0 || sdim != n) {
-        if (info != 0 || sdim != n) {
-            delete[] H_data;
-            delete[] vs;
-            delete[] wr;
-            delete[] wi;
-            delete[] bwork;
-            delete[] work;
-            throw std::runtime_error("CARE failed...");
-        }
-    }
-
-    // std::cout << "[solveCARE] Schur decomposition OK. Copying stable subspace...\n";
     Matrix Z(dim, n, 0.0);
     for (int col = 0; col < n; ++col)
         for (int row = 0; row < dim; ++row) {
@@ -150,10 +77,9 @@ Matrix solveCARE(const Matrix& A, const Matrix& B, const Matrix& Q, const Matrix
             U21(i, j) = Z(i + n, j);
         }
 
-    Matrix U11inv = U11.pseudoInverse();
+    Matrix U11inv = U11.pseudoInverseJacobi(1e-12, 100);
     Matrix X = U21.multiply(U11inv);
 
-    // Free everything after successful result
     delete[] H_data;
     delete[] vs;
     delete[] wr;

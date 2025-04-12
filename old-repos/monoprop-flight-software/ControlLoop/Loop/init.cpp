@@ -1,8 +1,7 @@
 #include "init.h"
-#include "EKF_xy.h"
-#include "EKF_z.h"
-#include <iostream>
-#include "lqr.h"
+#include "../Filters/EKFs/EKF_xy.h"
+#include "../Filters/EKFs/EKF_z.h"
+#include "../LQR/lqr.h"
 
 /*
 
@@ -23,7 +22,7 @@ double INIT_LAT;
 
 // Implement SystemComponents filters struct. 
 SystemComponents init(std::vector<double> gpsInit, std::vector<std::vector<double>> initState, double dt) {
-    std::cout << "Initializing system components..." << std::endl;
+    // std::cout << "Initializing system components..." << std::endl;
 
     // Initialize Madgwick gains + parameters
     double madgwickGain = 0.1; 
@@ -85,9 +84,9 @@ SystemComponents init(std::vector<double> gpsInit, std::vector<std::vector<doubl
 
     EKF_Altitude ekf_thrust(initial_z_state, dt, q_scalar_Z, r_scalar_Z, initial_p_Z);
 
-
-
-
+    // The EKF parameters for q and z for EKF_Altitude are pretty general, they both provide a
+    // smoothing of some sort. Therefore they have been repurposed to smooth out some functions
+    // (notably velocities, angular velocities, and control states).
 
     
     LQR lqrController;

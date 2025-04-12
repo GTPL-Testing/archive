@@ -1,6 +1,5 @@
 #include "Madgwick.h"
 #include <cmath>
-#include <iostream>
 
 Madgwick::Madgwick(double setGain, double setBeta, double startTime, std::vector<double>& initialOrientation) {
     gain = setGain;
@@ -98,9 +97,9 @@ std::vector<double> Madgwick::computeGradient(std::vector<double>& q,
 std::vector<double> Madgwick::quaternionToEuler(std::vector<double>& quaternion) {
 
     if (quaternion.size() != 4) {
-        std::cerr << "[Madgwick::quaternionToEuler] ERROR: Quaternion must have 4 elements. Got " 
-                  << quaternion.size() << "\n";
-        std::exit(EXIT_FAILURE);
+        // std::cerr << "[Madgwick::quaternionToEuler] ERROR: Quaternion must have 4 elements. Got " 
+        //           << quaternion.size() << "\n";
+        // std::exit(EXIT_FAILURE);
     }
 
     return {
