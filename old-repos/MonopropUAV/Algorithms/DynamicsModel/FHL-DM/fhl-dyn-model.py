@@ -40,23 +40,24 @@ from scipy.spatial.transform import Rotation as R
 
 m_0 = 1.0 # initial mass, in kg. 
 
-# def extrinsic_rotation_matrix(euler_xyz: np.ndarray) -> np.ndarray:
-#     """Return *world←body* rotation for extrinsic **Z‑Y‑X** (yaw‑pitch‑roll)."""
-#     roll, pitch, yaw = euler_xyz  # x, y, z
-#     cr, sr = np.cos(roll), np.sin(roll)
-#     cp, sp = np.cos(pitch), np.sin(pitch)
-#     cy, sy = np.cos(yaw), np.sin(yaw)
+def extrinsic_rotation_matrix(euler_xyz: np.ndarray) -> np.ndarray:
+    # """Return *world←body* rotation for extrinsic **Z‑Y‑X** (yaw‑pitch‑roll)."""
+    # idk what this shit does anymore
+    pitch, yaw, roll = euler_xyz  # x, y, z
+    cr, sr = np.cos(roll), np.sin(roll)
+    cp, sp = np.cos(pitch), np.sin(pitch)
+    cy, sy = np.cos(yaw), np.sin(yaw)
 
-#     Rx = np.array([[1, 0, 0],
-#                    [0, cr, -sr],
-#                    [0, sr, cr]])
-#     Ry = np.array([[cp, 0, sp],
-#                    [0, 1, 0],
-#                    [-sp, 0, cp]])
-#     Rz = np.array([[cy, -sy, 0],
-#                    [sy, cy, 0],
-#                    [0, 0, 1]])
-#     return Rz @ Ry @ Rx
+    Rx = np.array([[1, 0, 0],
+                   [0, cy, -sy],
+                   [0, sy, cy]])
+    Ry = np.array([[cp, 0, sp],
+                   [0, 1, 0],
+                   [-sp, 0, cp]])
+    Rz = np.array([[cr, -sr, 0],
+                   [sr, cr, 0],
+                   [0, 0, 1]])
+    return Rz @ Ry @ Rx
 
 
 # -----------------------------------------------------------------------------
@@ -167,8 +168,10 @@ def thrust_body(params: RocketParams, F_mag: float, thrust_gimbal_xyz: np.ndarra
     # Assume torque about COM arises from gimbal and structural offset
     r_b = params.thrust_offset 
     T_b = np.cross(r_b, F_b)
-    T_rcs = params.rcs_offset * R1 - params.rcs_offset * R2
+    T_rcs = np.array([0.0, 0.0, params.rcs_offset * (R1 - R2)])
     T_b += T_rcs
+    
+    print(T_b)
     return F_b, T_b
 
 
@@ -187,6 +190,7 @@ def drag_body(params: RocketParams, att: R, vel_wf: np.ndarray, v_wind_wf: np.nd
     F_b = -0.5 * params.air_density * v_mag * vel_rel_b * diag
     T_b = np.cross(params.COP_offset, F_b)
     return F_b, T_b
+    # return np.zeros(3), np.zeros(3)
 
 
 # -----------------------------------------------------------------------------
@@ -204,7 +208,7 @@ def integrate_step(params: RocketParams,
 
     
     # Forces: convert body‑frame thrust/drag to world
-    F_w = state.att.apply(F_b)
+    F_w = state.att.inv().apply(F_b)
 
     # Gravity in world frame
     F_grav = np.array([0.0, 0.0, -state.m * 9.80665])
@@ -215,10 +219,19 @@ def integrate_step(params: RocketParams,
     pos_w = state.pos + vel_w * dt
 
     # --- Rotational dynamics ----------------------------------------------------
-    ang_accel_b = params.inv_I @ T_b
+    # ang_accel_b = params.inv_I @ (T_b - np.cross(state.att.inv().apply(state.ang_vel), params.I_body @ state.att.inv().apply(state.ang_vel)))
+    ang_accel_b = params.inv_I @ (T_b - np.cross(state.ang_vel, params.I_body @ state.ang_vel))
+    # R_bf = extrinsic_rotation_matrix(state.att.as_euler("xyz"))
+    # R_wf = R_bf.T
+
+    # R_bf = extrinsic_rotation_matrix(state.att.as_euler('xyz'))
+    # R_bf_quat = state.att.as_matrix()
+    # print(R_bf)
+    # print(R_bf_quat)
     ang_accel_w = state.att.apply(ang_accel_b)
+    # ang_vel_b = state.att.inv().apply(state.ang_vel) + ang_accel_b * dt
     ang_vel_b = state.ang_vel + ang_accel_b * dt
-    ang_vel_w = state.ang_vel + ang_accel_w * dt
+    # ang_vel_w = state.ang_vel + ang_accel_w * dt
 
     # --- Mass Reduction ------------------
     mass = state.m - params.alpha*F_mag*dt # mass loss due to propellant consumption
@@ -244,7 +257,7 @@ def integrate_step(params: RocketParams,
 # -----------------------------------------------------------------------------
 
 def simulate(params: RocketParams, controller,
-             t_end: float = 40.0,
+             t_end: float = 30,
              out_csv: str | Path = "simulation_results.csv") -> None:
     """Run an open‑loop ascent/hover/descent profile and dump CSV."""
     n = int(np.round(t_end / params.dt)) + 1
@@ -256,7 +269,7 @@ def simulate(params: RocketParams, controller,
     command: List[np.ndarray] = []
 
     # Initial state: add slight attitude offset to see if quaternion math works
-    state = State(att=R.from_euler("xyz", [0, 0, 0.0]))
+    state = State(att=R.from_euler('xyz', [0.0, 0.0, 0.0]))
 
     v_wind = np.zeros(3)  # no wind
 
@@ -266,15 +279,18 @@ def simulate(params: RocketParams, controller,
         t = i * params.dt
         print(t)
         
-        x_meas = np.array([state.pos[0], state.pos[1], state.pos[2], state.vel[0], state.vel[1], state.vel[2], state.att.as_euler("xyz")[0], state.att.as_euler("xyz")[1], state.att.as_euler("xyz")[2], state.ang_vel[0], state.ang_vel[1], state.ang_vel[2], state.m])
+        # FOR THE FUTURE: ATT QUATERNION DEFINED AS WORLD TO BODY.
+        # TO GET WORLD FRAME VECTORS, INVERT THE ATTITUDE QUATERNION.
+        ang_vel_wf = state.att.inv().apply(state.ang_vel)
+        x_meas = np.array([state.pos[0], state.pos[1], state.pos[2], state.vel[0], state.vel[1], state.vel[2], state.att.as_euler('xyz')[0], state.att.as_euler('xyz')[1], state.att.as_euler('xyz')[2], ang_vel_wf[0], ang_vel_wf[1], ang_vel_wf[2], state.m])
         # print(x_meas)
         u_cmd = controller.make_step(x_meas).flatten()
         # print(u_cmd)
         F_mag = u_cmd[0]
         # thrust_gimbal = np.ndarray([float(u_cmd[1]), float(u_cmd[2])])  # gimbal angles
         thrust_gimbal = np.zeros(3)
-        thrust_gimbal[0] = 0  # gimbal angle A. Temporarily set to zero.
-        thrust_gimbal[1] = 0  # gimbal angle B. Temporarily set to zero.
+        thrust_gimbal[0] = u_cmd[1]  # gimbal angle A. Temporarily set to zero.
+        thrust_gimbal[1] = u_cmd[2]  # gimbal angle B. Temporarily set to zero.
         R1 = u_cmd[3]  # RCS1
         R2 = u_cmd[4]  # RCS2
 
@@ -306,8 +322,8 @@ def simulate(params: RocketParams, controller,
         poses.append(state.pos.copy())
         vels.append(state.vel.copy())
         mass.append(state.m.copy())
-        attitude.append(state.att.as_euler("xyz"))
-        command.append(np.array([F_mag, thrust_gimbal[0], thrust_gimbal[1]]))
+        attitude.append(state.att.as_euler('xyz'))
+        command.append(np.array([F_mag, thrust_gimbal[0], thrust_gimbal[1], R1, R2]))
 
     # -------------------------------------------------------------------------
     # Dump CSV
@@ -320,7 +336,7 @@ def simulate(params: RocketParams, controller,
         np.array(attitude),
         np.array(command),
     ])
-    header = "time,x,y,z,vx,vy,vz,m,att_x,att_y,att_z,thrust,gimbal_a,gimbal_b"
+    header = "time,x,y,z,vx,vy,vz,m,att_x,att_y,att_z,thrust,gimbal_a,gimbal_b,R1,R2"
     np.savetxt(out_csv, data, delimiter=",", header=header, comments="")
     print(f"Simulation complete → {out_csv} ({len(times)} samples).")
 
@@ -332,8 +348,10 @@ if __name__ == "__main__":
     # f_sym, x_sym, u_sym = calculate_f_nonlinear_sym()
     params = RocketParams()
     mpc = initialize_mpc()
-    x = np.array([[0,0,0,0,0,0,0,0,0,0,0,0,params.m_0]]).T
-    mpc.x0 = x
+
+    # x = np.array([[0,0,0,0,0,0,0,0,0,1,0,0,0,params.m_0]]).T # has attitude quaternion.
+    x_mpc = np.array([[0,0,0,0,0,0,0,0,0,0,0,0,params.m_0]]).T
+    mpc.x0 = x_mpc
     mpc.set_initial_guess()
     u = np.zeros(5)
     simulate(params, mpc)
