@@ -116,6 +116,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     30.0, 30.0, 25000.0,        // linear velocities x_dot, y_dot, z_dot
                     1000.0, 1000.0, 1000.0          // angular velocities wx, wy, wz
                 ]));
+            } else if rocket.position.z > 3.0 {
+                mpc.q = Array2::<f64>::from_diag(&Array1::from(vec![
+                    50.0, 50.0, 70.0,   // position x, y, z
+                    150000.0, 150000.0, 150000.0, 0.0, // quaternion qx, qy, qz, qw
+                    30.0, 30.0, 100.0,        // linear velocities x_dot, y_dot, z_dot
+                    500.0, 500.0, 500.0          // angular velocities wx, wy, wz
+                ]));
+                mpc.r = Array2::<f64>::from_diag(&Array1::from(vec![50.0, 50.0, 1.0]));
+                mpc.qn = Array2::<f64>::from_diag(&Array1::from(vec![
+                    10000.0, 10000.0, 1000.0,   // position x, y, z
+                    175000.0, 175000.0, 175000.0, 0.0, // quaternion qx, qy, qz, qw
+                    30.0, 30.0, 250000.0,        // linear velocities x_dot, y_dot, z_dot
+                    1000.0, 1000.0, 1000.0          // angular velocities wx, wy, wz
+                ]));
             } else {
                 mpc.q = Array2::<f64>::from_diag(&Array1::from(vec![
                     50.0, 50.0, 70.0,   // position x, y, z
@@ -125,9 +139,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ]));
                 mpc.r = Array2::<f64>::from_diag(&Array1::from(vec![50.0, 50.0, 1.0]));
                 mpc.qn = Array2::<f64>::from_diag(&Array1::from(vec![
-                    8000.0, 8000.0, 1000.0,   // position x, y, z
+                    4000.0, 4000.0, 500.0,   // position x, y, z
                     175000.0, 175000.0, 175000.0, 0.0, // quaternion qx, qy, qz, qw
-                    30.0, 30.0, 200000.0,        // linear velocities x_dot, y_dot, z_dot
+                    30.0, 30.0, 400000.0,        // linear velocities x_dot, y_dot, z_dot
                     1000.0, 1000.0, 1000.0          // angular velocities wx, wy, wz
                 ]));
             }
