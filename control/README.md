@@ -10,4 +10,4 @@ The live controller is the Rust MPC crate in `gnc/control/MPC` (see `gnc/control
 | `ReactionControlSystem/` | RCS stabilisation studies (MATLAB) | Studies only. |
 | `RCS/rust`, `RCS/matlab` | Stand-alone RCS controller crate (`rcs`) and MATLAB prototype | Nothing depended on the crate. The canonical RCS controller is `flight/lander/src/algorithms/rcs.rs`. |
 | `LQR-codegen/calculateA`, `calculateB` | MATLAB Coder output of the LQR Jacobians | Generated code. The integrated C++ loop (`legacy/ControlLoop`, `legacy/monoprop-firmware`) carries its own copies, including `calculateABF`. The design scripts that generate it stay in `gnc/control/LQR/`. |
-| `MPC-python/` | Python NMPC prototype (`nonlinear_mpc.py`, `rocketdynamics.py`, `rocketdynamics_plus.py`) | Still used by the training exercises: `training/controls/exercises/_repo.py` finds it here. Keep the file names stable or update that locator. |
+| `MPC-python/` | Python NMPC prototype (`nonlinear_mpc.py`, `rocketdynamics.py`, `rocketdynamics_plus.py`) | A copy now lives in lander at `training/controls/MPC-python/`, which the training exercises use. Edit that one, not this one. |
